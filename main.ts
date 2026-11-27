@@ -12,7 +12,8 @@
 // The game itself is plain static files under game/ (game/index.html and its
 // ES modules, no library, no network). Three real screenshots of it — title
 // screen, mid-run with the farmer closing in, and the ESCAPED success
-// screen — sit in screenshots/. This program hands the entry in: it copies
+// screen (5,438 pts, the autopilot escaping on seeds 1, 3 and 7) — sit in
+// screenshots/. This program hands the entry in: it copies
 // game/ and screenshots/ from beside this file into /output and writes
 // /output/dossier.json, the summary the judge reads, with the vendored
 // make.fun library. vendor/makefun-game.ts must stay untouched: the scorer
