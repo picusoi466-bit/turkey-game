@@ -5,7 +5,9 @@
 // no network request). You are a turkey running 3,000 m through a farm at
 // dusk — jump fences, hay bales, pumpkins, ovens and blade-up carving
 // knives, collect corn and pie, and outrun the farmer who chases from
-// behind, until you reach the forest gate and escape. The program hands it
+// behind, until you reach the forest gate and escape. Three real screenshots
+// of the game (title screen, mid-run with the farmer closing in, caught)
+// sit in screenshots/. The program hands it
 // in: it copies game/ and screenshots/ from beside this file to /output and
 // writes /output/dossier.json, the summary the judge reads, with the
 // vendored make.fun library. Leave vendor/makefun-game.ts as it is: the
