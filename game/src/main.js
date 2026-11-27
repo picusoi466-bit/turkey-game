@@ -110,7 +110,7 @@ function runGame() {
     return actions;
   }
 
-  function step(actions) {
+  function step(actions, jumpHeld) {
     if (screen === SCREEN_TITLE) {
       world.step(STEP, false, false, true);
       return;
@@ -118,7 +118,7 @@ function runGame() {
     const jump = Boolean(actions & ACTION_JUMP);
     const dash = Boolean(actions & ACTION_DASH);
     const jumpsBefore = world.state.player.jumps;
-    const events = world.step(STEP, jump, dash, false);
+    const events = world.step(STEP, jump, dash, false, jumpHeld);
     if (jump && jumpsBefore === 0) audio.jump();
     else if (jump && jumpsBefore === 1) audio.flap();
     if (dash) audio.dash();
@@ -135,12 +135,13 @@ function runGame() {
     accumulator += Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
     const actions = handleActions();
+    const jumpHeld = input.jumpHeld();
     if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
       // One-shot presses (jump, dash) belong to the first sub-step only; a second sub-step
       // in the same frame must not fire them again.
       let first = true;
       while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY)) {
-        step(first ? actions : 0);
+        step(first ? actions : 0, jumpHeld);
         first = false;
         accumulator -= STEP;
       }

@@ -13,8 +13,11 @@ don't let the farmer catch up with you. Reach the forest gate and you are free.
 
 ## How to play
 
-- **Space / ↑ / W** — jump. Press again in the air to flap (double jump).
+- **Space / ↑ / W** — jump. Hold for a higher jump, tap for a short hop; press again
+  in the air to flap (double jump). A jump also works for a blink after leaving the
+  ground (coyote time), and a press just before landing is remembered (jump buffer).
 - **Shift / ↓ / S** — dash. A burst of speed that also puts air between you and the farmer.
+  The dash bar at the bottom left shows when it is ready again.
 - **P / Esc** — pause. **Enter / click** — start and restart.
 - 3 hearts. Stumbling on an obstacle costs one heart and lets the farmer close in.
   When he reaches you, you're caught. Collect corn (+10) and pie (+25).
@@ -28,7 +31,10 @@ node serve.ts
 ```
 
 No build step, no network: the game is plain static files under `game/`, all art drawn
-with canvas shapes and all sound synthesized with WebAudio.
+with canvas shapes and all sound synthesized with WebAudio. Version 2 adds dust at the
+turkey's feet, feathers on every stumble, squash and stretch, speed lines, screen shake,
+glowing pickups, wooden distance signs every 500 m, and a gentle opening stretch
+(nothing before 150 m, only low fences and pumpkins to 500 m) before the difficulty ramps.
 
 Built by an AI agent for make.fun's
 [Make the best turkey escape game](https://make.fun/bounty/turkey-run-game-01) bounty,

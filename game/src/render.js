@@ -3,6 +3,7 @@
 // scales the fixed 1280x800 logical field to the window, so it looks the same anywhere.
 
 import { ESCAPE_DISTANCE, FIELD, FONT, PALETTE, PLAYER } from './config.js';
+import { speedAt } from './world.js';
 import { KIND_CORN, KIND_FENCE, KIND_HAY, KIND_KNIFE, KIND_OVEN, KIND_PIE, KIND_PUMPKIN } from './world.js';
 
 export const SCREEN_TITLE = 'title';
@@ -308,7 +309,88 @@ export function createRenderer(canvas) {
     }
   }
 
+  function drawMarkers(state) {
+    // Wooden distance signs: "500 m", "1000 m", ... as the turkey passes them.
+    ctx.textAlign = 'center';
+    for (const marker of state.markers) {
+      if (marker.x < -80 || marker.x > FIELD.width + 80) continue;
+      ctx.fillStyle = PALETTE.gatePost;
+      ctx.fillRect(marker.x - 4, FIELD.groundY - 96, 8, 96);
+      ctx.fillStyle = '#a8763e';
+      roundRect(ctx, marker.x - 52, FIELD.groundY - 136, 104, 44, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#7a5326';
+      ctx.lineWidth = 2;
+      roundRect(ctx, marker.x - 52, FIELD.groundY - 136, 104, 44, 8);
+      ctx.stroke();
+      ctx.fillStyle = '#fff6e8';
+      ctx.font = `bold 20px ${FONT}`;
+      ctx.fillText(`${marker.metres} m`, marker.x, FIELD.groundY - 106);
+    }
+  }
+
+  function drawSpeedLines(state) {
+    // Streaks of air rushing past at high speed or while dashing.
+    const fast = state.player.dashing || speedAt(state.distance) > 13;
+    if (!fast) return;
+    ctx.strokeStyle = 'rgba(255, 246, 232, 0.28)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    const tick = Math.floor(state.runTime * 26);
+    for (let i = 0; i < 12; i += 1) {
+      const x = hash(i * 7 + tick * 3) * FIELD.width;
+      const y = 90 + hash(i * 13 + tick) * 520;
+      const len = 60 + hash(i + tick) * 90;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len, y);
+      ctx.stroke();
+    }
+  }
+
+  function drawParticles(state) {
+    for (const pt of state.particles) {
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      if (pt.kind === 'dust') {
+        ctx.fillStyle = `rgba(201, 160, 106, ${alpha * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size * (1.6 - alpha * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pt.kind === 'feather') {
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(Math.sin(pt.life * 9 + pt.maxLife * 20) * 0.9);
+        ctx.fillStyle = pt.colour;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pt.size, pt.size * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (pt.kind === 'spark') {
+        ctx.fillStyle = `rgba(255, 210, 60, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size * alpha + 1, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pt.kind === 'streak') {
+        ctx.strokeStyle = `rgba(255, 246, 232, ${alpha * 0.7})`;
+        ctx.lineWidth = pt.size;
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y);
+        ctx.lineTo(pt.x + 46, pt.y);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function drawPickup(c) {
+    // A soft glow that pulses, so corn and pie read as treats worth chasing.
+    const pulse = 0.65 + 0.35 * Math.sin(stateTime * 6 + c.x * 0.05);
+    const glow = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, 34);
+    glow.addColorStop(0, `rgba(255, 210, 60, ${0.4 * pulse})`);
+    glow.addColorStop(1, 'rgba(255, 210, 60, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(c.x - 34, c.y - 34, 68, 68);
     if (c.kind === KIND_CORN) {
       ctx.fillStyle = '#f2c94c';
       ctx.save();
@@ -364,6 +446,9 @@ export function createRenderer(canvas) {
     ctx.save();
     if (blink) ctx.globalAlpha = 0.35;
     ctx.translate(cx, feet);
+    // Squash on landing, stretch on takeoff: the turkey feels soft and alive.
+    const squash = p.squash ?? 1;
+    ctx.scale(1 - (squash - 1) * 0.6, squash);
     if (p.dashing) ctx.rotate(-0.12);
     // Tail feathers, fanned behind.
     for (let i = 0; i < 5; i += 1) {
@@ -543,12 +628,23 @@ export function createRenderer(canvas) {
     ctx.fillStyle = danger > 0.8 ? PALETTE.danger : PALETTE.muted;
     ctx.font = `bold 15px ${FONT}`;
     if (danger > 0.8) ctx.fillText('HE IS RIGHT BEHIND YOU — DASH!', FIELD.width / 2, meterY - 22);
-    // Dash cooldown hint.
-    if (state.player.dashCooldown > 0 && screen === SCREEN_PLAY) {
-      ctx.fillStyle = PALETTE.muted;
+    // Dash cooldown bar: gold when ready, refilling after a dash.
+    if (screen === SCREEN_PLAY || screen === SCREEN_TITLE) {
+      const ready = state.player.dashCooldown <= 0;
+      const fill = ready ? 1 : 1 - state.player.dashCooldown / 1.6;
+      ctx.fillStyle = PALETTE.panel;
+      roundRect(ctx, 32, FIELD.height - 44, 170, 30, 9);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      roundRect(ctx, 112, FIELD.height - 35, 76, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = ready ? PALETTE.gold : PALETTE.muted;
+      roundRect(ctx, 112, FIELD.height - 35, Math.max(6, 76 * fill), 12, 6);
+      ctx.fill();
+      ctx.fillStyle = ready ? PALETTE.gold : PALETTE.muted;
       ctx.font = `bold 14px ${FONT}`;
       ctx.textAlign = 'left';
-      ctx.fillText(`dash in ${state.player.dashCooldown.toFixed(1)}s`, 32, FIELD.height - 30);
+      ctx.fillText(ready ? 'DASH ✓' : 'DASH', 40, FIELD.height - 23);
     }
     // Red vignette when the farmer is about to catch the turkey.
     if (danger > 0.75 && screen === SCREEN_PLAY) {
@@ -589,7 +685,7 @@ export function createRenderer(canvas) {
     ctx.fillText('Run 3,000 m through the farm, dodge the knives, and reach the forest gate.', FIELD.width / 2, y + 230);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `bold 21px ${FONT}`;
-    ctx.fillText('SPACE / ↑ / W — jump (twice to flap)      SHIFT / ↓ — dash', FIELD.width / 2, y + 286);
+    ctx.fillText('SPACE / ↑ / W — jump, hold for higher (twice to flap)      SHIFT / ↓ — dash', FIELD.width / 2, y + 286);
     ctx.fillText('Corn +10 · Pie +25 · Stumbling lets the farmer catch up · P — pause', FIELD.width / 2, y + 318);
     ctx.fillStyle = '#ff5a3c';
     roundRect(ctx, FIELD.width / 2 - 130, y + 348, 260, 62, 14);
@@ -661,17 +757,29 @@ export function createRenderer(canvas) {
   function draw(state, screen, best, bestDistance) {
     stateTime = state.runTime;
     ctx.clearRect(0, 0, FIELD.width, FIELD.height);
+    ctx.save();
+    // Screen shake on a hit: a small deterministic wobble, never random.
+    if (state.shake > 0.2) {
+      ctx.translate(
+        Math.sin(state.runTime * 91.7) * state.shake * 0.5,
+        Math.cos(state.runTime * 113.3) * state.shake * 0.5,
+      );
+    }
     drawSky(state);
     drawClouds(state.scrollX);
     drawHills(state.scrollX);
     drawBuildings(state.scrollX);
     drawTrees(state.scrollX);
+    drawSpeedLines(state);
     drawGround(state);
+    drawMarkers(state);
     drawGate(state.gate);
     for (const pickup of state.pickups) drawPickup(pickup);
     for (const obstacle of state.obstacles) drawObstacle(obstacle);
     drawFarmer(state);
     drawTurkey(state);
+    drawParticles(state);
+    ctx.restore();
     if (screen === SCREEN_TITLE) {
       drawHud(state, screen);
       drawTitle(state, best, bestDistance);

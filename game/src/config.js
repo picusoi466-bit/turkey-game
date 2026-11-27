@@ -19,6 +19,12 @@ export const PLAYER = {
   jumpVelocity: 1350,
   flapVelocity: 800,
   gravity: 3400,
+  /** Extra gravity while rising with the jump key released: short hops. */
+  jumpCutGravity: 3400,
+  /** Seconds after leaving a ledge a jump still works. */
+  coyoteTime: 0.12,
+  /** Seconds a jump pressed just before landing is remembered. */
+  jumpBuffer: 0.12,
   dashTime: 0.35,
   dashCooldown: 1.6,
   invulnerable: 1.6,
@@ -30,9 +36,9 @@ export const LIVES = 3;
 export const FARMER = {
   startGap: 12,
   maxGap: 12,
-  stumbleCost: 4,
+  stumbleCost: 3.5,
   dashPush: 1.6,
-  recoverPerSecond: 0.22,
+  recoverPerSecond: 0.18,
 };
 
 /** How fast the run gets: metres per second at the start, gained per 100 m, and the cap. */
@@ -42,6 +48,10 @@ export const OBSTACLE = {
   interval: 1.15,
   intervalScale: 0.9,
   minInterval: 0.5,
+  /** No obstacle at all before this distance: the run opens gently. */
+  firstFromMetres: 150,
+  /** Only low fences and pumpkins until this distance. */
+  easyUntilMetres: 500,
   ovenFromMetres: 700,
   doubleFromMetres: 1200,
 };
@@ -51,6 +61,19 @@ export const PICKUP = {
   piePoints: 25,
   interval: 1.1,
   intervalJitter: 0.9,
+};
+
+/** A wooden distance sign every this many metres. */
+export const MARKER_EVERY_METRES = 500;
+
+/** Particles: dust at the turkey's feet, feathers on a stumble, sparks on a pickup. */
+export const PARTICLES = {
+  dustEvery: 0.13,
+  dustCount: 1,
+  landBurst: 7,
+  featherBurst: 12,
+  sparkleBurst: 7,
+  dashStreaks: 9,
 };
 
 export const PALETTE = {

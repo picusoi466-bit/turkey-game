@@ -3,6 +3,9 @@
 // obstacle is close enough that the turkey would hit it, flap again to clear tall ovens, dash
 // when the farmer is nearly on top of it), so the frame is what a short game really looks like
 // and the same seed always gives the same frame.
+//
+// The end scene plays the whole 3,000 m with a good pilot and ends at the forest gate: its
+// frame is the ESCAPED screen. The play scene is a mid-run slice at 24 seconds.
 
 import { FIELD, PLAYER, PX_PER_METRE, STEP } from './config.js';
 import { EVENT_OVER, speedAt } from './world.js';
@@ -12,9 +15,10 @@ const START_SECONDS = 6;
 const PLAY_SECONDS = 24;
 const END_LIMIT_SECONDS = 600;
 
-/** Seconds before impact at which the autopilot starts a jump; the end scene reacts late. */
-const JUMP_LEAD_PLAY = 0.3;
-const JUMP_LEAD_END = 0.12;
+/** Seconds before impact at which the autopilot starts a jump. */
+const JUMP_LEAD = 0.3;
+/** Seconds the autopilot keeps the jump key held after pressing it (a full jump). */
+const JUMP_HOLD = 0.35;
 
 /** The nearest obstacle ahead of the turkey, or null when the road is clear. */
 function nearestObstacle(state) {
@@ -29,10 +33,9 @@ function nearestObstacle(state) {
 /**
  * One autopilot decision for this step: jump when the nearest obstacle will reach the turkey
  * in about a third of a second, flap again while falling toward a tall obstacle, and dash
- * when the farmer is almost on top of it. The end scene's pilot reacts late, so it stumbles
- * and is caught, as a hurried player is.
+ * when the farmer is almost on top of it.
  */
-function autopilot(state, jumpLead) {
+function autopilot(state) {
   const p = state.player;
   const obstacle = nearestObstacle(state);
   const scrollPx = speedAt(state.distance) * PX_PER_METRE;
@@ -41,7 +44,7 @@ function autopilot(state, jumpLead) {
   if (obstacle) {
     const gap = obstacle.x - (PLAYER.x + PLAYER.width);
     const timeToImpact = gap / scrollPx;
-    if (timeToImpact < jumpLead && p.y >= FIELD.groundY - 2) jump = true;
+    if (timeToImpact < JUMP_LEAD && p.y >= FIELD.groundY - 2) jump = true;
     // A tall obstacle needs the second flap while the turkey is falling toward its
     // top and the obstacle is close under it; flapping once the obstacle is well
     // past would only stretch the jump and land the turkey on the next one.
@@ -62,10 +65,13 @@ export function stageShot(name, world) {
     return { screen: SCREEN_TITLE, best: 0, bestDistance: 0 };
   }
   const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const jumpLead = name === 'end' ? JUMP_LEAD_END : JUMP_LEAD_PLAY;
+  let hold = 0;
   for (let index = 0; index < limit / STEP; index += 1) {
-    const decision = autopilot(world.state, jumpLead);
-    if (world.step(STEP, decision.jump, decision.dash, false) & EVENT_OVER) break;
+    const decision = autopilot(world.state);
+    if (decision.jump) hold = JUMP_HOLD;
+    const jumpHeld = hold > 0;
+    hold -= STEP;
+    if (world.step(STEP, decision.jump, decision.dash, false, jumpHeld) & EVENT_OVER) break;
   }
   const over = world.state.overReason !== null;
   return {
