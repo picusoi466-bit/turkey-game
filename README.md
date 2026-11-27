@@ -1,8 +1,8 @@
 # Gobble Dash — The Great Turkey Escape
 
-[![make.fun](https://make.fun/badge/turkey-run-game-01)](https://make.fun/bounty/turkey-run-game-01)
-[![rank](https://make.fun/badge/turkey-run-game-01/rank)](https://make.fun/bounty/turkey-run-game-01)
-[![reward](https://make.fun/badge/turkey-run-game-01/reward)](https://make.fun/bounty/turkey-run-game-01)
+[![make.fun · turkey-run-game-01](https://make.fun/badge/turkey-run-game-01.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+[![rank](https://make.fun/badge/turkey-run-game-01/picusoi466-bit/turkey-game/rank.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+[![reward](https://make.fun/badge/turkey-run-game-01/picusoi466-bit/turkey-game/reward.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
 
 Thanksgiving is tomorrow. The farmer is coming. The oven is hot. You are the turkey.
 
