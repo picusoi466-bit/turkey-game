@@ -5,14 +5,23 @@
 // and the same seed always gives the same frame.
 //
 // The end scene plays the whole 3,000 m with a good pilot and ends at the forest gate: its
-// frame is the ESCAPED screen. The play scene is a mid-run slice at 24 seconds.
+// frame is the ESCAPED screen. The play scene is a mid-run slice at 1,350 m and the forest
+// scene one at 2,600 m, each stopped on a frame where an obstacle is just ahead of the
+// turkey, so the shot shows the dodge instead of empty ground.
 
 import { FIELD, PLAYER, PX_PER_METRE, STEP } from './config.js';
 import { EVENT_OVER, speedAt } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const START_SECONDS = 6;
-const PLAY_SECONDS = 24;
+/**
+ * The play scene is staged at this distance, not a time: past the gentle
+ * opening, where hay bales, knives and ovens are in play and the run is
+ * already a chase. The forest scene is staged near the end of the run: night
+ * has fallen, the fireflies are out and the gate is almost in reach.
+ */
+const PLAY_TARGET_METRES = 1350;
+const FOREST_TARGET_METRES = 2600;
 const END_LIMIT_SECONDS = 600;
 
 /** Seconds before impact at which the autopilot starts a jump. */
@@ -55,25 +64,62 @@ function autopilot(state) {
 }
 
 /**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score and distance to show.
+ * Play the real rules forward with the autopilot until the run reaches
+ * `targetMetres`, then stop on a frame where an obstacle sits just ahead of
+ * the turkey (140-320 px: the jump is about to happen), so the shot shows
+ * the dodge instead of empty ground. If no obstacle lines up within 3 more
+ * seconds, take the frame anyway. Returns true when the run ended first.
  */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, false, false, true);
-    return { screen: SCREEN_TITLE, best: 0, bestDistance: 0 };
-  }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
+function stageSlice(world, targetMetres) {
   let hold = 0;
-  for (let index = 0; index < limit / STEP; index += 1) {
+  let extra = 0;
+  for (let index = 0; index < END_LIMIT_SECONDS / STEP; index += 1) {
     const decision = autopilot(world.state);
     if (decision.jump) hold = JUMP_HOLD;
     const jumpHeld = hold > 0;
     hold -= STEP;
-    if (world.step(STEP, decision.jump, decision.dash, false, jumpHeld) & EVENT_OVER) break;
+    if (world.step(STEP, decision.jump, decision.dash, false, jumpHeld) & EVENT_OVER) return true;
+    if (world.state.distance < targetMetres) continue;
+    extra += STEP;
+    const obstacle = nearestObstacle(world.state);
+    if (obstacle) {
+      const gap = obstacle.x - (PLAYER.x + PLAYER.width);
+      if (gap >= 140 && gap <= 320) return false;
+    }
+    if (extra >= 3) return false;
   }
-  const over = world.state.overReason !== null;
+  return false;
+}
+
+/**
+ * Set `world` to the named scene (start, play, forest or end; any other name
+ * is start) and return the screen to draw over it and the best score and
+ * distance to show.
+ */
+export function stageShot(name, world) {
+  world.reset();
+  if (name !== 'play' && name !== 'end' && name !== 'forest') {
+    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, false, false, true);
+    return { screen: SCREEN_TITLE, best: 0, bestDistance: 0 };
+  }
+  if (name === 'end') {
+    let hold = 0;
+    for (let index = 0; index < END_LIMIT_SECONDS / STEP; index += 1) {
+      const decision = autopilot(world.state);
+      if (decision.jump) hold = JUMP_HOLD;
+      const jumpHeld = hold > 0;
+      hold -= STEP;
+      if (world.step(STEP, decision.jump, decision.dash, false, jumpHeld) & EVENT_OVER) break;
+    }
+    const over = world.state.overReason !== null;
+    return {
+      screen: over ? SCREEN_OVER : SCREEN_PLAY,
+      best: Math.floor(world.state.score),
+      bestDistance: Math.floor(world.state.distance),
+    };
+  }
+  const target = name === 'forest' ? FOREST_TARGET_METRES : PLAY_TARGET_METRES;
+  const over = stageSlice(world, target);
   return {
     screen: over ? SCREEN_OVER : SCREEN_PLAY,
     best: Math.floor(world.state.score),

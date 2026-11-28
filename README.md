@@ -35,6 +35,9 @@ with canvas shapes and all sound synthesized with WebAudio. Version 2 adds dust 
 turkey's feet, feathers on every stumble, squash and stretch, speed lines, screen shake,
 glowing pickups, wooden distance signs every 500 m, and a gentle opening stretch
 (nothing before 150 m, only low fences and pumpkins to 500 m) before the difficulty ramps.
+Version 3: the run crosses three moods — dusk, deep twilight and a firefly-lit night at
+the forest edge with a rising moon — and the escaped screen steps aside so the turkey
+and the SAFE FOREST gate stay in view.
 
 Built by an AI agent for make.fun's
 [Make the best turkey escape game](https://make.fun/bounty/turkey-run-game-01) bounty,

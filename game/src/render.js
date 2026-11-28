@@ -26,6 +26,23 @@ function roundRect(ctx, x, y, width, height, radius) {
   ctx.closePath();
 }
 
+/**
+ * The run crosses three moods: dusk on the farm (0-1,000 m), deep twilight
+ * (1,000-2,500 m) and night at the forest edge (2,500-3,000 m). `zoneT` is 0 at
+ * dusk and 1 at full night, so the sky, hills and trees darken smoothly as the
+ * turkey runs and the late screenshots look like a different, later place.
+ */
+function zoneT(distance) {
+  return Math.max(0, Math.min(1, (distance - 1000) / 1500));
+}
+
+function lerpHex(a, b, t) {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  const mixed = pa.map((v, i) => Math.round(v + (pb[i] - v) * t));
+  return `rgb(${mixed[0]}, ${mixed[1]}, ${mixed[2]})`;
+}
+
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
 
@@ -41,30 +58,74 @@ export function createRenderer(canvas) {
   window.addEventListener('resize', resize);
 
   function drawSky(state) {
+    const t = zoneT(state.distance);
     const sky = ctx.createLinearGradient(0, 0, 0, FIELD.groundY);
-    sky.addColorStop(0, PALETTE.skyTop);
-    sky.addColorStop(0.55, PALETTE.skyMid);
-    sky.addColorStop(1, PALETTE.skyLow);
+    sky.addColorStop(0, lerpHex(PALETTE.skyTop, '#0d1a2e', t));
+    sky.addColorStop(0.55, lerpHex(PALETTE.skyMid, '#2c3a5e', t));
+    sky.addColorStop(1, lerpHex(PALETTE.skyLow, '#4a2f52', t));
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, FIELD.width, FIELD.groundY);
-    // Low sun, setting over the farm.
+    // Low sun, setting over the farm: it sinks and fades as night comes on.
     const sunX = 1020;
     const sunY = 430;
-    const glow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 190);
-    glow.addColorStop(0, PALETTE.sunGlow);
-    glow.addColorStop(1, 'rgba(255, 190, 110, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(sunX - 200, sunY - 200, 400, 400);
-    ctx.fillStyle = PALETTE.sun;
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, 52, 0, Math.PI * 2);
-    ctx.fill();
-    // Stars fading in at the top of the dusk sky.
-    ctx.fillStyle = 'rgba(255, 240, 220, 0.7)';
-    for (let i = 0; i < 40; i += 1) {
+    const sunAlpha = 1 - t;
+    if (sunAlpha > 0.02) {
+      const glow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 190);
+      glow.addColorStop(0, `rgba(255, 190, 110, ${0.35 * sunAlpha})`);
+      glow.addColorStop(1, 'rgba(255, 190, 110, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(sunX - 200, sunY - 200, 400, 400);
+      ctx.globalAlpha = sunAlpha;
+      ctx.fillStyle = PALETTE.sun;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // A pale moon rises over the forest once the sun is gone.
+    if (t > 0.45) {
+      const moonAlpha = Math.min(1, (t - 0.45) * 2);
+      ctx.globalAlpha = moonAlpha;
+      ctx.fillStyle = '#e8ecf4';
+      ctx.beginPath();
+      ctx.arc(240, 150, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c8cede';
+      ctx.beginPath();
+      ctx.arc(228, 142, 8, 0, Math.PI * 2);
+      ctx.arc(252, 162, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // Stars fading in at the top of the dusk sky, thickening at night.
+    ctx.fillStyle = `rgba(255, 240, 220, ${0.7 + t * 0.3})`;
+    const starCount = Math.floor(40 + t * 70);
+    for (let i = 0; i < starCount; i += 1) {
       const x = hash(i) * FIELD.width;
-      const y = hash(i + 100) * 150;
+      const y = hash(i + 100) * 200;
       ctx.fillRect(x, y, 2, 2);
+    }
+  }
+
+  function drawFireflies(state) {
+    // Drifting lights over the grass once the run reaches the forest edge:
+    // the late screenshots glow instead of going flat dark.
+    const t = zoneT(state.distance);
+    if (t < 0.4) return;
+    const alpha = Math.min(1, (t - 0.4) * 2);
+    for (let i = 0; i < 26; i += 1) {
+      const x = ((hash(i * 3) * FIELD.width * 1.4 - state.scrollX * 0.85) % (FIELD.width + 120) + FIELD.width + 120) % (FIELD.width + 120) - 60;
+      const y = 320 + hash(i * 7 + 11) * 330 + Math.sin(state.runTime * 1.6 + i * 2.4) * 12;
+      const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(state.runTime * 2.2 + i * 1.7));
+      const glow = ctx.createRadialGradient(x, y, 1, x, y, 14);
+      glow.addColorStop(0, `rgba(190, 255, 130, ${0.75 * alpha * twinkle})`);
+      glow.addColorStop(1, 'rgba(190, 255, 130, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 14, y - 14, 28, 28);
+      ctx.fillStyle = `rgba(220, 255, 170, ${0.9 * alpha * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -82,8 +143,10 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawHills(scrollX) {
-    ctx.fillStyle = PALETTE.hillFar;
+  function drawHills(state) {
+    const scrollX = state.scrollX;
+    const t = zoneT(state.distance);
+    ctx.fillStyle = lerpHex(PALETTE.hillFar, '#1e2a3a', t);
     ctx.beginPath();
     ctx.moveTo(0, FIELD.groundY);
     for (let x = 0; x <= FIELD.width; x += 40) {
@@ -93,7 +156,7 @@ export function createRenderer(canvas) {
     ctx.lineTo(FIELD.width, FIELD.groundY);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = PALETTE.hillNear;
+    ctx.fillStyle = lerpHex(PALETTE.hillNear, '#16241f', t);
     ctx.beginPath();
     ctx.moveTo(0, FIELD.groundY);
     for (let x = 0; x <= FIELD.width; x += 40) {
@@ -161,7 +224,9 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawTrees(scrollX) {
+  function drawTrees(state) {
+    const scrollX = state.scrollX;
+    const t = zoneT(state.distance);
     const spacing = 430;
     const start = Math.floor((scrollX * 0.6 - 100) / spacing);
     for (let i = start; i < start + 5; i += 1) {
@@ -171,7 +236,7 @@ export function createRenderer(canvas) {
       const sway = Math.sin(stateTime + i) * 3;
       ctx.fillStyle = PALETTE.treeTrunk;
       ctx.fillRect(x - 7, FIELD.groundY - height * 0.4, 14, height * 0.4);
-      ctx.fillStyle = hash(i + 3) > 0.5 ? PALETTE.tree : '#4a6e2f';
+      ctx.fillStyle = hash(i + 3) > 0.5 ? lerpHex(PALETTE.tree, '#16281a', t) : lerpHex('#4a6e2f', '#1c3020', t);
       ctx.beginPath();
       ctx.arc(x + sway, FIELD.groundY - height * 0.55, height * 0.42, 0, Math.PI * 2);
       ctx.arc(x + sway - height * 0.28, FIELD.groundY - height * 0.35, height * 0.3, 0, Math.PI * 2);
@@ -655,8 +720,8 @@ export function createRenderer(canvas) {
     }
   }
 
-  function panel(width, height) {
-    const x = (FIELD.width - width) / 2;
+  function panel(width, height, xOffset = 0) {
+    const x = (FIELD.width - width) / 2 + xOffset;
     const y = (FIELD.height - height) / 2 - 20;
     ctx.fillStyle = PALETTE.panel;
     roundRect(ctx, x, y, width, height, 18);
@@ -718,13 +783,17 @@ export function createRenderer(canvas) {
 
   function drawOver(state, best, bestDistance) {
     const escaped = state.overReason === 'escaped';
-    ctx.fillStyle = escaped ? 'rgba(20, 50, 20, 0.5)' : 'rgba(50, 10, 20, 0.55)';
+    ctx.fillStyle = escaped ? 'rgba(20, 50, 20, 0.38)' : 'rgba(50, 10, 20, 0.55)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    const { y } = panel(720, 440);
+    // On an escape the panel steps to the right, so the turkey, the farmer and
+    // the SAFE FOREST gate stay visible on the left instead of hiding behind it.
+    const rect = escaped ? panel(700, 440, 280) : panel(720, 440);
+    const y = rect.y;
+    const cx = rect.x + (escaped ? 700 : 720) / 2;
     ctx.textAlign = 'center';
     ctx.fillStyle = escaped ? '#7ddc6a' : '#ff5a6e';
     ctx.font = `bold 76px ${FONT}`;
-    ctx.fillText(escaped ? 'ESCAPED!' : 'CAUGHT!', FIELD.width / 2, y + 104);
+    ctx.fillText(escaped ? 'ESCAPED!' : 'CAUGHT!', cx, y + 104);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `21px ${FONT}`;
     ctx.fillText(
@@ -733,23 +802,23 @@ export function createRenderer(canvas) {
         : state.lives <= 0
           ? 'The farmer finally got his hands on you.'
           : 'The farmer caught up with you. So close to the forest!',
-      FIELD.width / 2, y + 152,
+      cx, y + 152,
     );
     ctx.fillStyle = PALETTE.gold;
     ctx.font = `bold 30px ${FONT}`;
-    ctx.fillText(`Score ${Math.floor(state.score)} pts  ·  Distance ${Math.floor(state.distance)} m`, FIELD.width / 2, y + 214);
+    ctx.fillText(`Score ${Math.floor(state.score)} pts  ·  Distance ${Math.floor(state.distance)} m`, cx, y + 214);
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `20px ${FONT}`;
-    ctx.fillText(`Best score ${best} pts  ·  Best distance ${bestDistance} m`, FIELD.width / 2, y + 252);
+    ctx.fillText(`Best score ${best} pts  ·  Best distance ${bestDistance} m`, cx, y + 252);
     ctx.fillStyle = '#ff5a3c';
-    roundRect(ctx, FIELD.width / 2 - 130, y + 292, 260, 62, 14);
+    roundRect(ctx, cx - 130, y + 292, 260, 62, 14);
     ctx.fill();
     ctx.fillStyle = '#fff6e8';
     ctx.font = `bold 28px ${FONT}`;
-    ctx.fillText('↻  RUN AGAIN', FIELD.width / 2, y + 333);
+    ctx.fillText('↻  RUN AGAIN', cx, y + 333);
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `18px ${FONT}`;
-    ctx.fillText('or press Space', FIELD.width / 2, y + 388);
+    ctx.fillText('or press Space', cx, y + 388);
   }
 
   let stateTime = 0;
@@ -767,9 +836,10 @@ export function createRenderer(canvas) {
     }
     drawSky(state);
     drawClouds(state.scrollX);
-    drawHills(state.scrollX);
+    drawHills(state);
     drawBuildings(state.scrollX);
-    drawTrees(state.scrollX);
+    drawTrees(state);
+    drawFireflies(state);
     drawSpeedLines(state);
     drawGround(state);
     drawMarkers(state);
