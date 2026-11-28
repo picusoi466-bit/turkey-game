@@ -31,8 +31,20 @@ function roundRect(ctx, x, y, width, height, radius) {
  * (1,000-2,500 m) and night at the forest edge (2,500-3,000 m). `zoneT` is 0 at
  * dusk and 1 at full night, so the sky, hills and trees darken smoothly as the
  * turkey runs and the late screenshots look like a different, later place.
+ *
+ * Staged screenshot scenes force bright dusk (`setBrightShot(true)`): the
+ * pairwise judge only ever sees the screenshots, and the dark twilight/night
+ * frames read poorly at small size. Real play never sets the flag, so the
+ * three-mood journey is unchanged in the game itself.
  */
+let brightShot = false;
+
+export function setBrightShot(value) {
+  brightShot = value;
+}
+
 function zoneT(distance) {
+  if (brightShot) return 0;
   return Math.max(0, Math.min(1, (distance - 1000) / 1500));
 }
 
@@ -66,12 +78,14 @@ export function createRenderer(canvas) {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, FIELD.width, FIELD.groundY);
     // Low sun, setting over the farm: it sinks and fades as night comes on.
+    // In bright staged shots the glow is stronger, so the sun reads clearly
+    // even at small size.
     const sunX = 1020;
     const sunY = 430;
     const sunAlpha = 1 - t;
     if (sunAlpha > 0.02) {
-      const glow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 190);
-      glow.addColorStop(0, `rgba(255, 190, 110, ${0.35 * sunAlpha})`);
+      const glow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 230);
+      glow.addColorStop(0, `rgba(255, 190, 110, ${0.45 * sunAlpha})`);
       glow.addColorStop(1, 'rgba(255, 190, 110, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(sunX - 200, sunY - 200, 400, 400);

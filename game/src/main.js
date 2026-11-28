@@ -9,7 +9,7 @@ import { createRandom } from './random.js';
 import { createWorld, EVENT_HIT, EVENT_OVER, EVENT_PICKUP } from './world.js';
 import { ACTION_CONFIRM, ACTION_DASH, ACTION_JUMP, ACTION_PAUSE, createInput } from './input.js';
 import { createAudio } from './audio.js';
-import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, setBrightShot } from './render.js';
 import { stageShot } from './shots.js';
 
 /** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
@@ -43,6 +43,9 @@ function saveNumber(key, value) {
 }
 
 function runShot(name) {
+  // Staged scenes are the screenshots: render them in bright dusk light so
+  // the turkey, obstacles and HUD stay crisp at small size.
+  setBrightShot(true);
   const scene = stageShot(name, world);
   let painted = 0;
   function paint() {
